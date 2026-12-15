@@ -1,0 +1,10 @@
+# 人格蒸馏插件（Persona Distiller）bundle patch：在当前 profile 根上插入插件行。
+# 配置只在用户 profile 的 cordis.patch.yml 里按 id: persona-distiller 覆盖。
+- insert:
+    - id: persona-distiller
+      name: '@local/dsh-persona-distiller'
+      config:
+        useLlm: true
+        maxInputChars: 12000
+        maxProfiles: 50
+        promptOrder: 5

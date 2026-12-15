@@ -1,0 +1,27 @@
+# 依赖与运行时产物
+node_modules/
+
+# 本机数据与缓存（插件运行时写到 ~/.dsh/storages/，不随仓库分发）
+.dsh/
+storages/
+sessions-cache.json
+filter-cache.json
+owner-card.json
+state.json
+*.bak
+*.corrupt-*
+*.zstd
+
+# 日志
+*.log
+logs/
+
+# 操作系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器
+.vscode/
+.idea/
+*.swp

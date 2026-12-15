@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 插件零外部依赖，无需 npm install；scripts 仅用 Node 内置能力。
+      - name: 语法门禁（全 JS 文件）
+        run: node test/lint.mjs
+
+      - name: 测试（node:test：服务端 50 项 + client 渲染冒烟 1 项，输出 TAP）
+        run: npm test
+
+      - name: 覆盖率（核心纯函数层 ≥85% 行 / 整体 ≥70% 行）
+        run: npm run test:coverage

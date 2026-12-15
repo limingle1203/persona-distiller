@@ -1,0 +1,72 @@
+{
+  "name": "@local/dsh-persona-distiller",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "人格蒸馏插件：会话页顶部「人格」页签（conversation.view）+ 设置页双入口；从日常闲聊蒸馏性格/人设/语气三栏并按会话注入，机主认知卡作为关系条件影响蒸馏与运行时适配。",
+  "icon": "icon.svg",
+  "types": "./types.d.ts",
+  "scripts": {
+    "test": "node --test selftest.mjs test/clienttest.test.mjs",
+    "test:server": "node --test selftest.mjs",
+    "test:client": "node --test test/clienttest.test.mjs",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include='**/*.js' selftest.mjs",
+    "test:legacy": "node selftest.mjs && node clienttest.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./filter": "./core/filter.js",
+    "./owner-card": "./core/owner-card.js",
+    "./core/utils": "./core/utils.js",
+    "./core/session": "./core/session.js",
+    "./core/analyze": "./core/analyze.js",
+    "./core/defaults": "./core/defaults.js",
+    "./core/prompt": "./core/prompt.js",
+    "./config": "./config/index.js",
+    "./config/*": "./config/*.js",
+    "./runtime/session-catalog": "./runtime/session-catalog.js",
+    "./runtime/llm": "./runtime/llm.js",
+    "./runtime/stores": "./runtime/stores.js",
+    "./runtime/service": "./runtime/service.js",
+    "./runtime/dsh": "./runtime/dsh.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "types.d.ts",
+    "core/*.js",
+    "config/*.js",
+    "runtime/*.js",
+    "client.js",
+    "selftest.mjs",
+    "clienttest.mjs",
+    "test/*.mjs",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs/*.md",
+    "docs/*.yaml",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "PRIVACY.md",
+    "CODE_OF_CONDUCT.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  }
+}

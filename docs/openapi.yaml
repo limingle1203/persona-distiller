@@ -1,0 +1,533 @@
+openapi: 3.0.3
+info:
+  title: 人格蒸馏插件 API（Persona Distiller）
+  version: 0.4.0
+  description: |
+    从日常闲聊蒸馏「性格 / 人设 / 语气」三栏并按会话注入，机主认知卡作为关系条件。
+    所有路由挂在 `/plugins/dsh-persona-distiller/api` 下，鉴权继承 DSH 宿主 webServer。
+  license:
+    name: MIT
+servers:
+  - url: http://127.0.0.1:{port}
+    description: 本地 DSH 实例
+    variables:
+      port:
+        default: "50124"
+tags:
+  - name: profiles
+    description: 人设档案与绑定
+  - name: distill
+    description: 蒸馏
+  - name: sessions
+    description: 会话筛选判定
+  - name: owner-card
+    description: 机主认知卡
+  - name: meta
+    description: 导出与状态
+paths:
+  /profiles:
+    post:
+      tags: [profiles]
+      summary: 创建人设档案
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileInput' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ProfileResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /profiles/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [profiles]
+      summary: 更新人设档案
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ProfileInput' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ProfileResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [profiles]
+      summary: 删除档案并解除绑定
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  id: { type: string }
+                  removedBindings: { type: array, items: { type: string } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /bindings:
+    post:
+      tags: [profiles]
+      summary: 绑定档案到会话
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId, profileId]
+              properties:
+                sessionId: { type: string }
+                profileId: { type: string }
+                enabled: { type: boolean, default: true }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/BindingResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /bindings/{sessionId}:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [profiles]
+      summary: 解除绑定
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  sessionId: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /distill:
+    post:
+      tags: [distill]
+      summary: 蒸馏三栏
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionIds]
+              properties:
+                sessionIds: { type: array, items: { type: string }, maxItems: 5 }
+                useLlm: { type: boolean }
+                filterMode: { type: string, enum: [auto, 'off'] }
+                useCard: { type: boolean }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DistillResult' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /sessions:
+    get:
+      tags: [sessions]
+      summary: 列出会话判定
+      parameters:
+        - { name: workspace, in: query, schema: { type: string } }
+        - { name: query, in: query, schema: { type: string } }
+        - { name: filter, in: query, schema: { type: string, enum: [all, usable, chat, mixed, task, insufficient] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  sessions: { type: array, items: { $ref: '#/components/schemas/SessionSummary' } }
+                  workspaces: { type: array, items: { $ref: '#/components/schemas/Workspace' } }
+  /sessions/reanalyze:
+    post:
+      tags: [sessions]
+      summary: 清缓存重判
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionIds]
+              properties:
+                sessionIds: { type: array, items: { type: string }, maxItems: 50 }
+                useLlm: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  filterVersion: { type: string }
+                  sessions: { type: array, items: { $ref: '#/components/schemas/SessionSummary' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /sessions/{id}/workbench:
+    get:
+      tags: [sessions]
+      summary: 单会话工作台首屏
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WorkbenchPayload' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /sessions/{id}/segments:
+    get:
+      tags: [sessions]
+      summary: 判定片段预览
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentsPayload' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sessions/{id}/filter:
+    patch:
+      tags: [sessions]
+      summary: 人工覆盖判定
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [override]
+              properties:
+                override: { type: string, enum: [auto, chat, task] }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OverrideResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sessions/{id}/messages:
+    get:
+      tags: [sessions]
+      summary: 会话最近消息
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 40 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  sessionId: { type: string }
+                  title: { type: string }
+                  total: { type: integer }
+                  messages: { type: array, items: { $ref: '#/components/schemas/Message' } }
+  /owner-card:
+    get:
+      tags: [owner-card]
+      summary: 认知卡状态与数据
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OwnerCardResponse' } } } }
+    patch:
+      tags: [owner-card]
+      summary: 编辑认知卡
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                summary: { type: string }
+                dimensions: { type: array, items: { type: object } }
+                tips: { type: array, items: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OwnerCardResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [owner-card]
+      summary: 删除认知卡
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean }, deleted: { type: boolean } }
+  /owner-card/build:
+    post:
+      tags: [owner-card]
+      summary: 从日常会话建卡
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sessionIds: { type: array, items: { type: string }, maxItems: 10 }
+                useLLM: { type: boolean }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OwnerCardResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /owner-card/settings:
+    patch:
+      tags: [owner-card]
+      summary: 更新认知卡设置
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OwnerCardSettings' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OwnerCardResponse' } } } }
+  /owner-card/restore:
+    post:
+      tags: [owner-card]
+      summary: 回滚到历史版本
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cardVersion]
+              properties: { cardVersion: { type: integer } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OwnerCardResponse' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /export:
+    get:
+      tags: [meta]
+      summary: 导出全部数据
+      parameters:
+        - { name: evidence, in: query, schema: { type: string, enum: ['0', '1'] } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ExportPayload' } } } }
+  /state:
+    get:
+      tags: [meta]
+      summary: 完整状态
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/StatePayload' } } } }
+  /prompt:
+    get:
+      tags: [meta]
+      summary: 查看会话将注入的提示词
+      parameters:
+        - { name: sessionId, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  sessionId: { type: string }
+                  persona: { type: string }
+                  ownerCard: { type: string }
+                  composed: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+components:
+  responses:
+    BadRequest: { description: 请求非法, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Forbidden: { description: 功能已关闭, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: 资源不存在, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Conflict: { description: 冲突, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unprocessable: { description: 数据不足/不可读, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        code:
+          type: string
+          enum: [BAD_INPUT, BAD_SESSION_ID, BAD_OVERRIDE, BAD_JSON, CARD_VALUE_BLOCKED, EMPTY_PROFILE, NO_SESSION, TOO_MANY_SESSIONS, OWNER_CARD_DISABLED, PROFILE_NOT_FOUND, BINDING_NOT_FOUND, OWNER_CARD_NOT_FOUND, SNAPSHOT_NOT_FOUND, SESSION_NOT_FOUND, NOT_FOUND, TOO_MANY_PROFILES, BUSY, BODY_TOO_LARGE, INSUFFICIENT_CHAT, OWNER_INSUFFICIENT, NO_DIALOGUE, SESSION_UNREADABLE, INTERNAL]
+        details: { type: object, additionalProperties: true }
+    Profile:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        personality: { type: string }
+        persona: { type: string }
+        tone: { type: string }
+        evidence: { type: array, items: { type: string } }
+        confidence: { type: number }
+        source: { $ref: '#/components/schemas/ProfileSource' }
+        createdAt: { type: integer }
+        updatedAt: { type: integer }
+    ProfileSource:
+      type: object
+      properties:
+        sessionIds: { type: array, items: { type: string } }
+        sessionTitle: { type: string }
+        channel: { type: string, enum: [llm, rule] }
+        model: { type: string }
+        sampleStats: { type: object }
+        filterVersion: { type: string }
+        cardRef: { type: object }
+    ProfileInput:
+      type: object
+      properties:
+        personality: { type: string }
+        persona: { type: string }
+        tone: { type: string }
+        name: { type: string }
+        confidence: { type: number }
+        evidence: { type: array, items: { type: string } }
+        source: { type: object }
+    ProfileResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        profile: { $ref: '#/components/schemas/Profile' }
+    Binding:
+      type: object
+      properties:
+        profileId: { type: string }
+        enabled: { type: boolean }
+        appliedAt: { type: integer }
+    BindingResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        sessionId: { type: string }
+        binding: { $ref: '#/components/schemas/Binding' }
+        sessionTitle: { type: string }
+    DistillResult:
+      type: object
+      properties:
+        ok: { type: boolean }
+        personality: { type: string }
+        persona: { type: string }
+        tone: { type: string }
+        evidence: { type: array, items: { type: string } }
+        confidence: { type: number }
+        channel: { type: string, enum: [llm, rule] }
+        model: { type: string }
+        fallbackReason: { type: string }
+        sessions: { type: array, items: { type: object } }
+        filterMode: { type: string, enum: [chat-only, 'off'] }
+        filterVersion: { type: string }
+        sampleStats: { type: object }
+        cardRef: { type: object }
+        cardInfluence: { type: string }
+        stats: { type: object }
+    SessionSummary:
+      type: object
+      properties:
+        sessionId: { type: string }
+        workspaceDir: { type: string }
+        workspaceName: { type: string }
+        title: { type: string }
+        preview: { type: string }
+        updatedAt: { type: number }
+        messageCount: { type: integer }
+        readable: { type: boolean }
+        label: { type: string, enum: [chat, mixed, task, insufficient] }
+        keptMessageCount: { type: integer }
+        keptUserTurns: { type: integer }
+        totalMessageCount: { type: integer }
+        override: { type: string, enum: [auto, chat, task] }
+        reasons: { type: array, items: { type: string } }
+        filterReason: { type: string }
+    Workspace:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        path: { type: string }
+        count: { type: integer }
+    WorkbenchPayload:
+      type: object
+      properties:
+        ok: { type: boolean }
+        filterVersion: { type: string }
+        session: { type: object }
+        thresholds: { type: object }
+        binding: { $ref: '#/components/schemas/Binding' }
+        profile: { type: object }
+        settings: { type: object }
+        llm: { type: object }
+        ownerCard: { type: object }
+        ownerCardVersion: { type: integer }
+    SegmentsPayload:
+      type: object
+      properties:
+        ok: { type: boolean }
+        sessionId: { type: string }
+        title: { type: string }
+        filter: { type: object }
+        filterReason: { type: string }
+        thresholds: { type: object }
+        segments: { type: array, items: { type: object } }
+    OverrideResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        sessionId: { type: string }
+        override: { type: string, enum: [auto, chat, task] }
+        filter: { type: object }
+        filterReason: { type: string }
+    Message:
+      type: object
+      properties:
+        role: { type: string, enum: [user, assistant, tool, system] }
+        text: { type: string }
+        time: { type: integer }
+    OwnerCardSettings:
+      type: object
+      properties:
+        ownerCardEnabled: { type: boolean }
+        ownerCardInjection: { type: boolean }
+        ownerCardMinConfidence: { type: number }
+        ownerCardMaxChars: { type: integer }
+        ownerCardMinOwnerMessages: { type: integer }
+        ownerCardRefreshHint: { type: integer }
+        ownerCardLlmTimeoutMs: { type: integer }
+    OwnerCardResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        card: { type: object }
+        status: { type: object }
+        skippedSensitive: { type: integer }
+        piiRedacted: { type: integer }
+        sessions: { type: array, items: { type: object } }
+    ExportPayload:
+      type: object
+      properties:
+        exportedAt: { type: string }
+        plugin: { type: string }
+        version: { type: integer }
+        filterVersion: { type: string }
+        filterEnabled: { type: boolean }
+        ownerCardVersion: { type: integer }
+        ownerCard: { type: object }
+        ownerCardSettings: { type: object }
+        profiles: { type: array, items: { $ref: '#/components/schemas/Profile' } }
+        bindings: { type: object, additionalProperties: { $ref: '#/components/schemas/Binding' } }
+        overrides: { type: object }
+    StatePayload:
+      type: object
+      properties:
+        ok: { type: boolean }
+        profiles: { type: array, items: { $ref: '#/components/schemas/Profile' } }
+        bindings: { type: object, additionalProperties: { $ref: '#/components/schemas/Binding' } }
+        settings: { type: object }
+        llm: { type: object }
+        sectionName: { type: string }
+        ownerSectionName: { type: string }
+        ownerCard: { type: object }
+        filterVersion: { type: string }
+        ownerCardVersion: { type: integer }
