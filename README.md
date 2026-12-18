@@ -74,8 +74,12 @@ DeepSeek Harness（DSH）本地插件：选择会话，把**日常聊天**蒸馏
 ## 安装（desktop profile）
 
 ```powershell
+# 先克隆到本地（路径随你）
+git clone https://github.com/limingle1203/persona-distiller.git
+
 # 官方 CLI（推荐；会自动写 dependencies、bundles 与 pnpm-lock）
-dsh plugin --profile desktop add "link:C:/Users/14389/Documents/deepseek-harness/default-workspace/03-插件/persona-distiller"
+# <...> 换成本机 clone 下来的 persona-distiller 目录绝对路径
+dsh plugin --profile desktop add "link:<你的路径>/persona-distiller"
 ```
 
 安装/更新后刷新或重启 DSH 使 Host 与客户端脚本生效。

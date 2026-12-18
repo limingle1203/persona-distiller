@@ -1,7 +1,15 @@
 {
   "name": "@local/dsh-persona-distiller",
-  "version": "0.4.0",
-  "private": true,
+  "version": "0.5.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/limingle1203/persona-distiller.git"
+  },
+  "homepage": "https://github.com/limingle1203/persona-distiller#readme",
+  "bugs": {
+    "url": "https://github.com/limingle1203/persona-distiller/issues"
+  },
   "type": "module",
   "description": "人格蒸馏插件：会话页顶部「人格」页签（conversation.view）+ 设置页双入口；从日常闲聊蒸馏性格/人设/语气三栏并按会话注入，机主认知卡作为关系条件影响蒸馏与运行时适配。",
   "icon": "icon.svg",
